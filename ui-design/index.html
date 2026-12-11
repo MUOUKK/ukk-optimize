@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>UKK 优化 · 界面重设计稿</title>
+<style>
+/* ==========================================================================
+   设计令牌（Design Tokens）
+   这一节即实现规范：tkinter 侧按同样数值配置颜色与间距。
+   注：全部为纯色，不使用渐变/阴影/模糊 —— tkinter 无法原生渲染这些效果。
+   ========================================================================== */
+:root{
+  /* 层级底色：从最深到最浅，共 4 层 */
+  --bg-base:      #0A0E14;   /* 窗口最底 */
+  --bg-main:      #0F141B;   /* 内容区 */
+  --bg-card:      #151C26;   /* 卡片 */
+  --bg-hover:     #1A2330;   /* 悬停 */
+  --bg-sunken:    #0C1118;   /* 凹陷区（日志/表格） */
+
+  --line:         #232D3B;   /* 常规边框 */
+  --line-strong:  #2F3B4D;   /* 强调边框 */
+
+  /* 强调色 */
+  --accent:       #22D3EE;   /* 主强调：青 */
+  --accent-dim:   #0E7490;
+  --ok:           #34D399;   /* 正常/成功 */
+  --warn:         #FBBF24;   /* 警告 */
+  --danger:       #F87171;   /* 危险/风险 */
+  --info:         #60A5FA;   /* 信息 */
+
+  /* 文本层级 */
+  --text:         #E6EDF3;
+  --text-2:       #8B98A8;
+  --text-3:       #5A6675;
+
+  /* 圆角与间距 */
+  --r-card: 10px;
+  --r-btn:  6px;
+  --r-pill: 999px;
+  --gap:    14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg-base);color:var(--text);
+  font-family:"Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  font-size:13px;-webkit-font-smoothing:antialiased;
+  display:flex;justify-content:center;padding:22px;
+}
+.mono{font-family:Consolas,"Cascadia Mono",monospace;font-variant-numeric:tabular-nums}
+
+/* 窗口外框（模拟真实程序 1200x760） */
+.app{
+  width:1200px;height:760px;background:var(--bg-main);
+  border:1px solid var(--line-strong);border-radius:8px;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.titlebar{
+  height:34px;background:var(--bg-base);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;padding:0 12px;gap:8px;flex:none;
+}
+.titlebar .dot{width:9px;height:9px;border-radius:50%}
+.titlebar .t{margin-left:6px;color:var(--text-2);font-size:12px}
+.titlebar .win{margin-left:auto;display:flex;gap:14px;color:var(--text-3);font-size:12px}
+
+.body{display:flex;flex:1;overflow:hidden}
+
+/* ---------------- 左侧导航 ---------------- */
+.side{
+  width:208px;flex:none;background:var(--bg-base);
+  border-right:1px solid var(--line);
+  display:flex;flex-direction:column;padding:12px 0;
+}
+.brand{display:flex;align-items:center;gap:9px;padding:6px 14px 14px}
+.brand .mark{
+  width:26px;height:26px;border-radius:7px;background:var(--accent);
+  color:#04222B;font-weight:800;font-size:13px;
+  display:flex;align-items:center;justify-content:center;flex:none;
+}
+.brand .n{font-size:14px;font-weight:700;letter-spacing:.3px}
+.brand .v{font-size:10px;color:var(--text-3);margin-top:1px}
+
+.navgroup{color:var(--text-3);font-size:10px;letter-spacing:1px;padding:12px 16px 5px}
+.nav{
+  display:flex;align-items:center;gap:9px;padding:7px 14px;margin:0 8px;
+  border-radius:var(--r-btn);color:var(--text-2);cursor:pointer;font-size:12.5px;
+  border-left:2px solid transparent;
+}
+.nav:hover{background:var(--bg-hover);color:var(--text)}
+.nav.on{background:#12212B;color:var(--accent);border-left-color:var(--accent);font-weight:600}
+.nav .ic{width:14px;height:14px;flex:none;display:flex;align-items:center;justify-content:center}
+/* 图标统一为描边矢量，stroke 用 currentColor 跟随文字色；
+   选中时文字转青，图标同步转青 —— 不使用 emoji（emoji 会被系统强制着色） */
+.nav svg{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;
+  stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;display:block}
+.nav .badge{
+  margin-left:auto;font-size:10px;padding:1px 6px;border-radius:var(--r-pill);
+  background:#1E2A38;color:var(--text-2);
+}
+.nav.on .badge{background:#0B3A45;color:var(--accent)}
+.side .foot{
+  margin-top:auto;padding:10px 14px 2px;border-top:1px solid var(--line);
+  font-size:10.5px;color:var(--text-3);line-height:1.7;
+}
+.admin{display:inline-flex;align-items:center;gap:4px;color:var(--ok)}
+
+/* ---------------- 主区 ---------------- */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.topbar{
+  height:58px;flex:none;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;padding:0 20px;gap:12px;background:var(--bg-main);
+}
+.topbar h1{font-size:15.5px;font-weight:700}
+.topbar .sub{font-size:11px;color:var(--text-3);margin-top:3px}
+.topbar .right{margin-left:auto;display:flex;align-items:center;gap:9px}
+
+.btn{
+  height:29px;padding:0 13px;border-radius:var(--r-btn);font-size:12px;
+  border:1px solid var(--line-strong);background:var(--bg-card);color:var(--text);
+  cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-family:inherit;
+}
+.btn:hover{background:var(--bg-hover);border-color:#3C4A5E}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#04222B;font-weight:700}
+.btn.primary:hover{background:#3DDDF2}
+.btn.danger{border-color:#5B2B2B;color:var(--danger);background:#1C1416}
+.btn.danger:hover{background:#2A1A1C}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.sm{height:25px;padding:0 10px;font-size:11.5px}
+
+.content{flex:1;overflow:auto;padding:16px 20px 20px}
+.content::-webkit-scrollbar{width:9px}
+.content::-webkit-scrollbar-thumb{background:#26313F;border-radius:5px}
+.content::-webkit-scrollbar-track{background:transparent}
+
+/* ---------------- 通用卡片 ---------------- */
+.card{
+  background:var(--bg-card);border:1px solid var(--line);border-radius:var(--r-card);
+  padding:14px 16px;
+}
+.card h2{font-size:13px;font-weight:700;display:flex;align-items:center;gap:7px}
+.card h2 .tag{
+  font-size:10px;font-weight:400;color:var(--text-3);
+  border:1px solid var(--line-strong);border-radius:var(--r-pill);padding:1px 7px;
+}
+.card .hint{font-size:10.5px;color:var(--text-3);margin-top:4px;line-height:1.6}
+.sectitle{
+  font-size:12.5px;font-weight:700;color:var(--text);margin:18px 0 10px;
+  display:flex;align-items:center;gap:8px;
+}
+.sectitle::before{content:"";width:3px;height:13px;background:var(--accent);border-radius:2px}
+.sectitle:first-child{margin-top:0}
+.sectitle .r{margin-left:auto;font-size:11px;font-weight:400;color:var(--text-3)}
+
+.grid{display:grid;gap:var(--gap)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+
+/* ---------------- 指标卡 ---------------- */
+.metric{background:var(--bg-card);border:1px solid var(--line);border-radius:var(--r-card);padding:13px 15px;position:relative;overflow:hidden}
+.metric .lb{font-size:11.5px;color:var(--text-2)}
+.metric .val{font-size:31px;font-weight:700;line-height:1.15;margin-top:7px;letter-spacing:-.5px}
+.metric .val .u{font-size:14px;font-weight:600;margin-left:2px;color:var(--text-2)}
+.metric .cap{font-size:10.5px;color:var(--text-3);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metric .spark{margin-top:9px;height:34px}
+.metric.warnv .val{color:var(--warn)}
+.metric.okv .val{color:var(--ok)}
+.metric.accentv .val{color:var(--accent)}
+.metric .state{
+  position:absolute;top:12px;right:14px;font-size:10.5px;
+  padding:2px 8px;border-radius:var(--r-pill);
+}
+.st-ok{background:#0E2E25;color:var(--ok)}
+.st-warn{background:#332A10;color:var(--warn)}
+.st-info{background:#12283F;color:var(--info)}
+
+/* ---------------- 进度条 ---------------- */
+.bar{height:6px;background:var(--bg-sunken);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.bar i.ok{background:var(--ok)} .bar i.warn{background:var(--warn)} .bar i.danger{background:var(--danger)}
+.row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .k{width:70px;font-size:11.5px;color:var(--text-2);flex:none}
+.row .bar{flex:1}
+.row .v{width:150px;text-align:right;font-size:11.5px;color:var(--text-2);flex:none}
+
+/* ---------------- 表格 ---------------- */
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{
+  text-align:left;font-weight:600;color:var(--text-3);font-size:11px;
+  padding:8px 10px;border-bottom:1px solid var(--line-strong);background:var(--bg-sunken);
+}
+tbody td{padding:9px 10px;border-bottom:1px solid var(--line);color:var(--text-2)}
+tbody tr:hover td{background:var(--bg-hover)}
+tbody tr.sel td{background:#111D26}
+tbody td.n{color:var(--text);font-weight:600}
+tbody td.r{text-align:right}
+.ck{
+  width:14px;height:14px;border:1.5px solid var(--line-strong);border-radius:3px;
+  display:inline-flex;align-items:center;justify-content:center;background:var(--bg-sunken);
+  font-size:10px;color:#04222B;
+}
+.ck.on{background:var(--accent);border-color:var(--accent)}
+
+/* ---------------- 风险标签 ---------------- */
+.risk{font-size:10px;padding:1.5px 7px;border-radius:var(--r-pill);white-space:nowrap}
+.risk.r0{background:#0E2E25;color:var(--ok)}
+.risk.r1{background:#2A2A12;color:#D9C86A}
+.risk.r2{background:#33270F;color:var(--warn)}
+.risk.r3{background:#3A1D1F;color:var(--danger)}
+
+/* ---------------- 开关 ---------------- */
+.sw{width:38px;height:21px;border-radius:var(--r-pill);background:#2A3442;position:relative;flex:none;cursor:pointer}
+.sw i{position:absolute;top:2.5px;left:2.5px;width:16px;height:16px;border-radius:50%;background:#7C8A9C;transition:.15s}
+.sw.on{background:var(--accent-dim)}
+.sw.on i{left:19.5px;background:var(--accent)}
+
+/* ---------------- 日志 ---------------- */
+.log{
+  background:var(--bg-sunken);border:1px solid var(--line);border-radius:8px;
+  padding:10px 12px;height:140px;overflow:auto;
+  font-family:Consolas,"Cascadia Mono",monospace;font-size:11.5px;line-height:1.75;
+}
+.log::-webkit-scrollbar{width:9px}
+.log::-webkit-scrollbar-thumb{background:#26313F;border-radius:5px}
+.log div{white-space:pre}
+.lv-info{color:#7F8C9E}.lv-ok{color:var(--ok)}.lv-warn{color:var(--warn)}.lv-err{color:var(--danger)}
+.lv-t{color:var(--text-3)}
+
+/* ---------------- 清理项头部统计 ---------------- */
+.scanbar{display:flex;align-items:center;gap:22px;padding:15px 18px;background:var(--bg-card);border:1px solid var(--line);border-radius:var(--r-card)}
+.scanbar .big{font-size:27px;font-weight:700;color:var(--accent);letter-spacing:-.5px}
+.scanbar .b2{font-size:27px;font-weight:700;color:var(--text);letter-spacing:-.5px}
+.scanbar .lb{font-size:11px;color:var(--text-3);margin-top:3px}
+.scanbar .sp{width:1px;height:34px;background:var(--line)}
+.scanbar .right{margin-left:auto;display:flex;gap:9px}
+
+/* ---------------- 优化项卡片 ---------------- */
+.opt{background:var(--bg-card);border:1px solid var(--line);border-radius:var(--r-card);padding:12px 14px}
+.opt .top{display:flex;align-items:center;gap:10px}
+.opt .nm{font-size:12.5px;font-weight:600}
+.opt .ds{font-size:10.5px;color:var(--text-3);margin-top:6px;line-height:1.6;min-height:32px}
+.opt .btns{display:flex;gap:7px;margin-top:11px;align-items:center}
+.opt .btns .risk{margin-left:auto}
+
+/* 分组标签（页内锚点） */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{font-size:11.5px;padding:5px 12px;border-radius:var(--r-pill);background:var(--bg-card);border:1px solid var(--line);color:var(--text-2);cursor:pointer}
+.tab.on{background:#12212B;border-color:var(--accent-dim);color:var(--accent);font-weight:600}
+
+.note{font-size:10.5px;color:var(--text-3);margin-top:10px;line-height:1.65}
+.page{display:none}
+.page.on{display:block}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="titlebar">
+    <span class="dot" style="background:#F87171"></span>
+    <span class="dot" style="background:#FBBF24"></span>
+    <span class="dot" style="background:#34D399"></span>
+    <span class="t">UKK 优化</span>
+    <span class="win"><span>—</span><span>□</span><span>✕</span></span>
+  </div>
+
+  <div class="body">
+    <!-- ================= 侧边导航 ================= -->
+    <aside class="side">
+      <div class="brand">
+        <div class="mark">U</div>
+        <div><div class="n">UKK 优化</div><div class="v">v5.0</div></div>
+      </div>
+
+      <div class="navgroup">总览</div>
+      <div class="nav on" data-p="dash"><span class="ic"><svg viewBox="0 0 14 14"><path d="M2.2 10.4a5.6 5.6 0 0 1 9.6 0"/><path d="M7 10.4 9.7 6.3"/></svg></span>系统实时数据</div>
+      <div class="nav" data-p="one"><span class="ic"><svg viewBox="0 0 14 14"><path d="M7.9 1.1 3.3 7.7h3.1l-.6 5.2 4.9-6.8H7.6z"/></svg></span>一键优化</div>
+
+      <div class="navgroup">系统优化</div>
+      <div class="nav" data-p="clean"><span class="ic"><svg viewBox="0 0 14 14"><path d="M2.5 3.8h9"/><path d="M5.5 3.8V2.2h3v1.6"/><path d="M4.2 3.8l.6 8.1h4.4l.6-8.1"/></svg></span>垃圾清理<span class="badge">14</span></div>
+      <div class="nav" data-p="perf"><span class="ic"><svg viewBox="0 0 14 14"><path d="M2.3 4.5h9.4"/><path d="M2.3 9.5h9.4"/><circle cx="5.3" cy="4.5" r="1.35"/><circle cx="9" cy="9.5" r="1.35"/></svg></span>性能优化<span class="badge">25</span></div>
+      <div class="nav" data-p="startup"><span class="ic"><svg viewBox="0 0 14 14"><path d="M7 1.5v4.9"/><path d="M3.7 3.7a4.8 4.8 0 1 0 6.6 0"/></svg></span>启动项管理</div>
+      <div class="nav" data-p="service"><span class="ic"><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="2.15"/><path d="M7 1.4v1.7M7 10.9v1.7M1.4 7h1.7M10.9 7h1.7M3 3l1.2 1.2M9.8 9.8 11 11M11 3 9.8 4.2M4.2 9.8 3 11"/></svg></span>服务管理</div>
+      <div class="nav" data-p="net"><span class="ic"><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.2"/><path d="M1.8 7h10.4"/><path d="M7 1.8c1.4 1.5 2.1 3.2 2.1 5.2S8.4 10.7 7 12.2C5.6 10.7 4.9 9 4.9 7S5.6 3.3 7 1.8z"/></svg></span>网络优化<span class="badge">24</span></div>
+      <div class="nav" data-p="priv"><span class="ic"><svg viewBox="0 0 14 14"><path d="M7 1.4 12 3.3v4.1c0 2.9-2.1 4.7-5 5.9-2.9-1.2-5-3-5-5.9V3.3z"/><path d="M5.2 6.9 6.5 8.2l2.4-2.4"/></svg></span>隐私保护<span class="badge">27</span></div>
+      <div class="nav" data-p="nv"><span class="ic"><svg viewBox="0 0 14 14"><rect x="3.2" y="3.2" width="7.6" height="7.6" rx="1.3"/><path d="M5.6 1.4v1.8M8.4 1.4v1.8M5.6 10.8v1.8M8.4 10.8v1.8M1.4 5.6h1.8M1.4 8.4h1.8M10.8 5.6h1.8M10.8 8.4h1.8"/></svg></span>NVIDIA 优化<span class="badge">35</span></div>
+
+      <div class="navgroup">工具</div>
+      <div class="nav" data-p="backup"><span class="ic"><svg viewBox="0 0 14 14"><ellipse cx="7" cy="3.4" rx="4.6" ry="1.9"/><path d="M2.4 3.4v7.2c0 1.05 2.1 1.9 4.6 1.9s4.6-.85 4.6-1.9V3.4"/><path d="M2.4 7c0 1.05 2.1 1.9 4.6 1.9S11.6 8.05 11.6 7"/></svg></span>备份与恢复</div>
+      <div class="nav" data-p="kbd"><span class="ic"><svg viewBox="0 0 14 14"><rect x="1.3" y="4.1" width="11.4" height="6.4" rx="1.3"/><path d="M3.5 6.4h.02M5.5 6.4h.02M7.5 6.4h.02M9.5 6.4h.02M4.4 8.5h5.2"/></svg></span>键盘测试</div>
+      <div class="nav" data-p="sys"><span class="ic"><svg viewBox="0 0 14 14"><rect x="1.6" y="2.4" width="10.8" height="7.4" rx="1.3"/><path d="M5.2 12.1h3.6M7 9.8v2.3"/></svg></span>系统信息</div>
+
+      <div class="foot">
+        <div class="admin">● 管理员权限已启用</div>
+        <div>Windows 11 专业版 23H2</div>
+        <div>Build 22631 · x64</div>
+      </div>
+    </aside>
+
+    <!-- ================= 主区 ================= -->
+    <main class="main">
+      <div class="topbar">
+        <div>
+          <h1 id="pgTitle">系统实时数据</h1>
+          <div class="sub" id="pgSub">实时监控 CPU / GPU / 内存 / 磁盘 / 网络 / 电池（每 0.5 秒自动刷新）</div>
+        </div>
+        <div class="right">
+          <button class="btn sm">导出报告</button>
+          <button class="btn sm">清空日志</button>
+        </div>
+      </div>
+
+      <div class="content">
+
+        <!-- ========== 页面：系统实时数据 ========== -->
+        <div class="page on" id="dash">
+          <div class="sectitle">性能监控<span class="r">上次刷新 0.3 秒前</span></div>
+          <div class="grid g4">
+            <div class="metric accentv">
+              <div class="lb">CPU 利用率</div>
+              <div class="val mono">35<span class="u">%</span></div>
+              <div class="cap">AMD Ryzen 7 8745HX @ 3601 MHz</div>
+              <svg class="spark" viewBox="0 0 160 34" preserveAspectRatio="none">
+                <polyline fill="none" stroke="#22D3EE" stroke-width="1.6"
+                  points="0,26 10,24 20,27 30,18 40,20 50,12 60,16 70,9 80,14 90,19 100,15 110,22 120,17 130,21 140,13 150,18 160,16"/>
+              </svg>
+            </div>
+            <div class="metric warnv">
+              <div class="state st-warn">偏热</div>
+              <div class="lb">CPU 温度</div>
+              <div class="val mono">70.6<span class="u">°C</span></div>
+              <div class="cap">正常范围 &lt; 85°C</div>
+              <svg class="spark" viewBox="0 0 160 34" preserveAspectRatio="none">
+                <polyline fill="none" stroke="#FBBF24" stroke-width="1.6"
+                  points="0,20 10,19 20,21 30,18 40,17 50,16 60,17 70,15 80,16 90,15 100,14 110,15 120,14 130,15 140,14 150,15 160,14"/>
+              </svg>
+            </div>
+            <div class="metric okv">
+              <div class="state st-ok">正常</div>
+              <div class="lb">GPU 温度</div>
+              <div class="val mono">58<span class="u">°C</span></div>
+              <div class="cap">NVIDIA GeForce RTX 5070 Ti</div>
+              <svg class="spark" viewBox="0 0 160 34" preserveAspectRatio="none">
+                <polyline fill="none" stroke="#34D399" stroke-width="1.6"
+                  points="0,18 10,17 20,18 30,16 40,17 50,15 60,16 70,14 80,15 90,14 100,15 110,13 120,14 130,13 140,14 150,13 160,14"/>
+              </svg>
+            </div>
+            <div class="metric">
+              <div class="lb">内存占用</div>
+              <div class="val mono">62<span class="u">%</span></div>
+              <div class="cap">10.2 GB / 16.4 GB</div>
+              <svg class="spark" viewBox="0 0 160 34" preserveAspectRatio="none">
+                <polyline fill="none" stroke="#8B98A8" stroke-width="1.6"
+                  points="0,22 10,21 20,23 30,20 40,19 50,20 60,18 70,19 80,17 90,18 100,16 110,17 120,15 130,16 140,15 150,14 160,15"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="sectitle">系统资源</div>
+          <div class="grid g2">
+            <div class="card">
+              <h2>磁盘分区<span class="tag">3 个分区</span></h2>
+              <div style="margin-top:10px">
+                <div class="row">
+                  <span class="k">C: 系统</span>
+                  <span class="bar"><i class="warn" style="width:78%"></i></span>
+                  <span class="v mono">468 / 600 GB</span>
+                </div>
+                <div class="row">
+                  <span class="k">D: 数据</span>
+                  <span class="bar"><i class="ok" style="width:41%"></i></span>
+                  <span class="v mono">410 / 1000 GB</span>
+                </div>
+                <div class="row">
+                  <span class="k">E: 存储</span>
+                  <span class="bar"><i style="width:47%"></i></span>
+                  <span class="v mono">345 / 747 GB</span>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <h2>运行状态</h2>
+              <div style="margin-top:10px">
+                <div class="row"><span class="k">开机时长</span><span class="v mono" style="width:auto;margin-left:auto">6 小时 12 分</span></div>
+                <div class="row"><span class="k">进程 / 线程</span><span class="v mono" style="width:auto;margin-left:auto">248 / 3120</span></div>
+                <div class="row"><span class="k">CPU 频率</span><span class="v mono" style="width:auto;margin-left:auto">3601 MHz</span></div>
+                <div class="row"><span class="k">网络</span><span class="v mono" style="width:auto;margin-left:auto">↑ 0.2 MB/s&nbsp;&nbsp;↓ 1.4 MB/s</span></div>
+                <div class="row"><span class="k">电池</span><span class="v mono" style="width:auto;margin-left:auto">未检测到电池</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sectitle">执行日志<span class="r">共 128 条</span></div>
+          <div class="log">
+            <div><span class="lv-t">[03:58:41]</span> <span class="lv-info">[INFO]</span> 启动自检完成：3 项正常 / 0 项警告 / 0 项不可用</div>
+            <div><span class="lv-t">[03:58:41]</span> <span class="lv-info">[INFO]</span> <span class="lv-info">[可选]</span> NVIDIA-SMI：nvidia-smi 可用</div>
+            <div><span class="lv-t">[03:58:41]</span> <span class="lv-info">[INFO]</span> <span class="lv-info">[系统]</span> 功能兼容性：所有功能均适配当前系统</div>
+            <div><span class="lv-t">[03:58:42]</span> <span class="lv-ok">[INFO]</span> NVIDIA GPU 状态：RTX 5070 Ti Laptop GPU · 58°C · 利用率 10% · 显存 1888/12227MiB</div>
+            <div><span class="lv-t">[03:58:42]</span> <span class="lv-ok">[INFO]</span> 系统信息已刷新</div>
+            <div><span class="lv-t">[03:58:42]</span> <span class="lv-ok">[INFO]</span> 扫描完成</div>
+            <div><span class="lv-t">[03:59:10]</span> <span class="lv-info">[INFO]</span> 后台任务开始：垃圾清理扫描</div>
+            <div><span class="lv-t">[03:59:14]</span> <span class="lv-warn">[WARN]</span> 回收站扫描耗时 2.1 秒（项目较多）</div>
+            <div><span class="lv-t">[03:59:15]</span> <span class="lv-ok">[INFO]</span> 垃圾扫描完成：可释放 4.7 GB</div>
+          </div>
+        </div>
+
+        <!-- ========== 页面：一键优化 ========== -->
+        <div class="page" id="one">
+          <div class="card" style="display:flex;align-items:center;gap:20px;border-color:var(--line-strong)">
+            <div style="flex:1">
+              <h2>一键执行 10 项常用优化</h2>
+              <div class="hint" style="max-width:620px">
+                适合新装系统或长期未维护的机器。涵盖视觉效果、电源计划、CPU 调度、
+                内存、遥测、网络节流与广告推送。执行前会自动备份可恢复项。
+              </div>
+              <div class="hint" style="color:var(--warn);margin-top:8px">
+                ⚠ 本组操作<strong>不提供一键回退</strong>——各项需到对应功能页单独恢复。
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:9px;flex:none">
+              <button class="btn primary" style="height:38px;padding:0 26px;font-size:13.5px">开始一键优化</button>
+              <div style="display:flex;gap:9px">
+                <button class="btn sm">一键全选</button>
+                <button class="btn sm">取消全选</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sectitle">优化清单<span class="r">已选 8 / 10 项</span></div>
+          <div class="grid g2">
+            <div class="opt"><div class="top"><span class="ck on" style="margin-right:2px">✓</span><span class="nm">视觉效果 → 最佳性能</span><span class="risk r2" style="margin-left:auto">中风险</span></div>
+              <div class="ds">关闭窗口动画、透明与阴影。会强制结束并重启 explorer.exe，当前打开的资源管理器窗口将关闭。</div></div>
+            <div class="opt"><div class="top"><span class="ck on" style="margin-right:2px">✓</span><span class="nm">电源计划 → 高性能</span><span class="risk r1" style="margin-left:auto">低风险</span></div>
+              <div class="ds">CPU 不再降频。笔记本功耗与发热上升、续航下降；缺少该计划 GUID 时命令会静默失败。</div></div>
+            <div class="opt"><div class="top"><span class="ck on" style="margin-right:2px">✓</span><span class="nm">禁用 CPU 核心停泊</span><span class="risk r0" style="margin-left:auto">无风险</span></div>
+              <div class="ds">减少核心唤醒延迟。空载功耗与温度略升，仅影响当前电源方案。</div></div>
+            <div class="opt"><div class="top"><span class="ck on" style="margin-right:2px">✓</span><span class="nm">系统响应 → 前台优先</span><span class="risk r1" style="margin-left:auto">低风险</span></div>
+              <div class="ds">写入 Win32PrioritySeparation=0x26。后台服务与传输类任务响应可能变慢，影响轻微。</div></div>
+            <div class="opt"><div class="top"><span class="ck on" style="margin-right:2px">✓</span><span class="nm">NTFS 最后访问时间戳 → 禁用</span><span class="risk r1" style="margin-left:auto">低风险</span></div>
+              <div class="ds">依赖访问时间的备份、审计、索引软件数据会失真。Win10/11 默认已禁用，多数情况无实际效果。</div></div>
+            <div class="opt"><div class="top"><span class="ck" style="margin-right:2px"></span><span class="nm">NTFS 8.3 短文件名 → 禁用</span><span class="risk r2" style="margin-left:auto">中风险</span></div>
+              <div class="ds">依赖短文件名的老安装程序或 16 位旧软件可能安装失败。已创建文件不受影响。</div></div>
+            <div class="opt"><div class="top"><span class="ck on" style="margin-right:2px">✓</span><span class="nm">禁用 Windows 遥测</span><span class="risk r1" style="margin-left:auto">低风险</span></div>
+              <div class="ds">停用 DiagTrack 等服务与计划任务。恢复不完整：部分值会写成非原值。</div></div>
+            <div class="opt"><div class="top"><span class="ck on" style="margin-right:2px">✓</span><span class="nm">关闭网络节流</span><span class="risk r1" style="margin-left:auto">低风险</span></div>
+              <div class="ds">多媒体调度保留关到 0。后台音视频在重负载下可能卡顿。</div></div>
+            <div class="opt"><div class="top"><span class="ck on" style="margin-right:2px">✓</span><span class="nm">关闭推送广告与建议内容</span><span class="risk r0" style="margin-left:auto">无风险</span></div>
+              <div class="ds">仅关闭系统层面的推荐与锁屏提示，不影响应用自身通知。</div></div>
+            <div class="opt"><div class="top"><span class="ck" style="margin-right:2px"></span><span class="nm">内存释放</span><span class="risk r2" style="margin-left:auto">中风险</span></div>
+              <div class="ds">强制所有进程工作集缩到最小。执行后短时间内磁盘 I/O 激增、系统整体变卡。</div></div>
+          </div>
+
+          <div class="sectitle">执行结果<span class="r">上次执行：今日 03:59 · 用时 12.4 秒</span></div>
+          <div class="card" style="padding:0;overflow:hidden">
+            <table>
+              <thead><tr><th style="width:172px">优化项</th><th style="width:88px">结果</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td class="n">视觉效果</td><td><span class="risk r0">成功</span></td><td>已切换为最佳性能，explorer.exe 已重启</td></tr>
+                <tr><td class="n">电源计划</td><td><span class="risk r0">成功</span></td><td>已切换到「高性能」</td></tr>
+                <tr><td class="n">核心停泊</td><td><span class="risk r0">成功</span></td><td>最小处理器核心数已设为 100%</td></tr>
+                <tr><td class="n">系统响应</td><td><span class="risk r0">成功</span></td><td>Win32PrioritySeparation = 0x26</td></tr>
+                <tr><td class="n">NTFS 时间戳</td><td><span class="risk r1">已跳过</span></td><td>系统默认已禁用，无需处理</td></tr>
+                <tr><td class="n">遥测</td><td><span class="risk r0">成功</span></td><td>DiagTrack / dmwappushservice 已禁用</td></tr>
+                <tr><td class="n">网络节流</td><td><span class="risk r0">成功</span></td><td>已关闭，需重启后完全生效</td></tr>
+                <tr><td class="n">推送广告</td><td><span class="risk r0">成功</span></td><td>已关闭 5 个 HKCU 项</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="note">结果分三态：成功 / 已跳过（条件不满足，非失败）/ 失败（附原因）。全部操作已写入日志，可在「备份与恢复」中查看与还原。</div>
+        </div>
+
+        <!-- ========== 页面：垃圾清理 ========== -->
+        <div class="page" id="clean">
+          <div class="scanbar">
+            <div><div class="big mono">4.7 GB</div><div class="lb">预估可释放</div></div>
+            <div class="sp"></div>
+            <div><div class="b2 mono">14</div><div class="lb">项可清理</div></div>
+            <div class="sp"></div>
+            <div><div class="b2 mono">38,291</div><div class="lb">文件数</div></div>
+            <div class="sp"></div>
+            <div><div class="b2 mono">6.2s</div><div class="lb">上次扫描耗时</div></div>
+            <div class="right">
+              <button class="btn">扫描</button>
+              <button class="btn">一键全选</button>
+              <button class="btn">取消全选</button>
+              <button class="btn primary">清理选中项</button>
+            </div>
+          </div>
+
+          <div class="sectitle">清理项<span class="r">勾选项将被清除，可随时重新扫描</span></div>
+          <div class="card" style="padding:0;overflow:hidden">
+            <table>
+              <thead><tr>
+                <th style="width:34px"></th><th>清理项</th><th class="r" style="width:96px">大小</th>
+                <th class="r" style="width:78px">文件数</th><th style="width:96px">风险</th>
+                <th style="width:70px">操作</th>
+              </tr></thead>
+              <tbody>
+                <tr class="sel"><td><span class="ck on">✓</span></td><td class="n">用户临时文件</td><td class="r mono">1.82 GB</td><td class="r mono">21,403</td><td><span class="risk r0">无风险</span></td><td><button class="btn sm ghost">详情</button></td></tr>
+                <tr class="sel"><td><span class="ck on">✓</span></td><td class="n">系统临时文件</td><td class="r mono">904 MB</td><td class="r mono">6,120</td><td><span class="risk r0">无风险</span></td><td><button class="btn sm ghost">详情</button></td></tr>
+                <tr class="sel"><td><span class="ck on">✓</span></td><td class="n">缩略图缓存</td><td class="r mono">612 MB</td><td class="r mono">3,088</td><td><span class="risk r0">无风险</span></td><td><button class="btn sm ghost">详情</button></td></tr>
+                <tr class="sel"><td><span class="ck on">✓</span></td><td class="n">Windows 更新缓存</td><td class="r mono">1.24 GB</td><td class="r mono">142</td><td><span class="risk r1">低风险</span></td><td><button class="btn sm ghost">详情</button></td></tr>
+                <tr><td><span class="ck"></span></td><td class="n">回收站</td><td class="r mono">386 MB</td><td class="r mono">1,204</td><td><span class="risk r2">中风险</span></td><td><button class="btn sm ghost">详情</button></td></tr>
+                <tr><td><span class="ck"></span></td><td class="n">传递优化文件</td><td class="r mono">248 MB</td><td class="r mono">38</td><td><span class="risk r1">低风险</span></td><td><button class="btn sm ghost">详情</button></td></tr>
+                <tr><td><span class="ck"></span></td><td class="n">浏览器缓存</td><td class="r mono">520 MB</td><td class="r mono">5,610</td><td><span class="risk r1">低风险</span></td><td><button class="btn sm ghost">详情</button></td></tr>
+                <tr><td><span class="ck"></span></td><td class="n">Windows.old</td><td class="r mono">0 B</td><td class="r mono">0</td><td><span class="risk r3">高风险</span></td><td><button class="btn sm ghost">详情</button></td></tr>
+                <tr><td><span class="ck"></span></td><td class="n">系统日志文件</td><td class="r mono">96 MB</td><td class="r mono">412</td><td><span class="risk r1">低风险</span></td><td><button class="btn sm ghost">详情</button></td></tr>
+                <tr><td><span class="ck"></span></td><td class="n">预读取文件</td><td class="r mono">124 MB</td><td class="r mono">274</td><td><span class="risk r0">无风险</span></td><td><button class="btn sm ghost">详情</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="note">风险说明：无风险＝仅临时数据，系统会自动重建；低风险＝可能导致个别程序首次启动变慢；中/高风险＝清除后不可恢复，请确认后再操作。</div>
+        </div>
+
+        <!-- ========== 页面：性能优化 ========== -->
+        <div class="page" id="perf">
+          <div class="tabs">
+            <span class="tab on">全部</span><span class="tab">系统响应</span><span class="tab">电源与散热</span>
+            <span class="tab">内存与磁盘</span><span class="tab">游戏与图形</span><span class="tab">隐私与清理</span>
+          </div>
+
+          <div class="scanbar" style="margin-bottom:16px">
+            <div><div class="big mono">25</div><div class="lb">项优化可用</div></div>
+            <div class="sp"></div>
+            <div><div class="b2 mono">13</div><div class="lb">当前已开启</div></div>
+            <div class="right">
+              <button class="btn">恢复默认</button>
+              <button class="btn primary">一键全部优化</button>
+            </div>
+          </div>
+
+          <div class="grid g3">
+            <div class="opt">
+              <div class="top"><span class="nm">视觉效果</span><span class="sw on" style="margin-left:auto"><i></i></span></div>
+              <div class="ds">切换到最佳性能，关闭窗口动画与透明效果。会重启 explorer.exe，打开的窗口将关闭。</div>
+              <div class="btns"><button class="btn sm">最佳性能</button><button class="btn sm ghost">恢复默认</button><span class="risk r1">低风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">电源计划</span></div>
+              <div class="ds">切换到高性能/卓越性能方案，CPU 不降频。笔记本功耗与发热上升、续航下降。</div>
+              <div class="btns"><button class="btn sm">高性能</button><button class="btn sm">卓越性能</button><button class="btn sm ghost">平衡</button><span class="risk r1">低风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">核心停泊</span><span class="sw on" style="margin-left:auto"><i></i></span></div>
+              <div class="ds">禁用 CPU 核心停泊，减少核心唤醒延迟。空载功耗与温度略升，仅影响当前电源方案。</div>
+              <div class="btns"><button class="btn sm">禁用（提速）</button><button class="btn sm ghost">启用</button><span class="risk r0">无风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">系统响应速度</span></div>
+              <div class="ds">写入 Win32PrioritySeparation=0x26（前台进程优先）。后台服务响应可能变慢。</div>
+              <div class="btns"><button class="btn sm">优化（前台优先）</button><button class="btn sm ghost">恢复默认</button><span class="risk r1">低风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">内存释放</span></div>
+              <div class="ds">强制所有进程工作集缩到最小。执行后短时间内磁盘 I/O 激增、全局变卡。</div>
+              <div class="btns"><button class="btn sm">一键释放内存</button><button class="btn sm ghost">清理待机内存</button><span class="risk r2">中风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">休眠</span><span class="sw" style="margin-left:auto"><i></i></span></div>
+              <div class="ds">关闭休眠将删除 hiberfil.sys（约内存 40% 大小），笔记本失去睡眠转储能力。</div>
+              <div class="btns"><button class="btn sm">关闭（释放空间）</button><button class="btn sm ghost">开启</button><span class="risk r2">中风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">NTFS 8.3 短文件名</span><span class="sw on" style="margin-left:auto"><i></i></span></div>
+              <div class="ds">禁用后新文件不再生成短名。依赖短名的老安装程序可能安装或运行失败。</div>
+              <div class="btns"><button class="btn sm">禁用（提速）</button><button class="btn sm ghost">启用</button><span class="risk r2">中风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">SSD TRIM</span></div>
+              <div class="ds">对系统盘执行 TRIM 优化，回收无效闪存块，维持 SSD 长期写性能。</div>
+              <div class="btns"><button class="btn sm">执行 TRIM 优化</button><span class="risk r0">无风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">硬件加速 GPU 调度</span><span class="sw" style="margin-left:auto"><i></i></span></div>
+              <div class="ds">写 HwSchMode（需重启生效）。不检测显卡实际能力，个别老显卡开启后可能显示异常。</div>
+              <div class="btns"><button class="btn sm">开启</button><button class="btn sm ghost">关闭</button><span class="risk r2">中风险</span></div>
+            </div>
+          </div>
+          <div class="note">每张卡片的开关表示该项"是否已优化"。带风险标签的操作在首次执行前会弹出确认提示。</div>
+        </div>
+
+        <!-- ========== 页面：NVIDIA ========== -->
+        <div class="page" id="nv">
+          <div class="grid g4" style="margin-bottom:16px">
+            <div class="metric okv"><div class="lb">GPU</div><div class="val" style="font-size:19px">RTX 5070 Ti</div><div class="cap">Laptop GPU · 驱动 616.56</div></div>
+            <div class="metric accentv"><div class="lb">实时利用率</div><div class="val mono">10<span class="u">%</span></div><div class="cap">核心 2265 MHz · 显存 14001 MHz</div></div>
+            <div class="metric"><div class="lb">显存</div><div class="val mono">1.9<span class="u">/ 12.2 GB</span></div><div class="cap">已用 1888 MiB</div></div>
+            <div class="metric warnv"><div class="lb">功耗</div><div class="val mono">39.6<span class="u">W</span></div><div class="cap">温度 58°C · 风扇 2100 RPM</div></div>
+          </div>
+
+          <div class="sectitle">快捷操作</div>
+          <div class="grid g3" style="margin-bottom:6px">
+            <button class="btn">打开 NVIDIA 控制面板</button>
+            <button class="btn">打开 NVIDIA App</button>
+            <button class="btn">打开 GeForce Experience</button>
+          </div>
+
+          <div class="sectitle">深度 3D 设置<span class="r">需 nvidiaProfileInspector.exe</span></div>
+          <div class="grid g3">
+            <div class="opt">
+              <div class="top"><span class="nm">电源管理</span><span class="sw on" style="margin-left:auto"><i></i></span></div>
+              <div class="ds">最高性能优先（PowerMizer）。GPU 功耗与温度升高，笔记本续航下降。</div>
+              <div class="btns"><button class="btn sm">最高性能优先</button><button class="btn sm ghost">自适应省电</button><span class="risk r1">低风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">着色器缓存</span></div>
+              <div class="ds">设为无限制，减少游戏内着色器编译卡顿。占用更多磁盘空间。</div>
+              <div class="btns"><button class="btn sm">无限制</button><span class="risk r0">无风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">D3 省电</span><span class="sw on" style="margin-left:auto"><i></i></span></div>
+              <div class="ds">禁用 GPU D3 省电状态，减少唤醒延迟。待机功耗上升（需重启生效）。</div>
+              <div class="btns"><button class="btn sm">禁用（减少延迟）</button><button class="btn sm ghost">恢复 D3 省电</button><span class="risk r1">低风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">输出色彩范围</span></div>
+              <div class="ds">完全 RGB（0-255）。显示器不支持全范围时灰阶可能发灰或异常。</div>
+              <div class="btns"><button class="btn sm">完全 RGB</button><button class="btn sm ghost">有限 RGB</button><span class="risk r2">中风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">功耗上限</span></div>
+              <div class="ds">设为最大值，解锁功耗墙。长期高负载可能影响硬件寿命，笔记本慎用。</div>
+              <div class="btns"><button class="btn sm">拉满</button><span class="risk r3">高风险</span></div>
+            </div>
+            <div class="opt">
+              <div class="top"><span class="nm">核心频率锁定</span></div>
+              <div class="ds">锁定到最大值，减少频率波动。发热与功耗显著上升。</div>
+              <div class="btns"><button class="btn sm">锁定 → 最大</button><button class="btn sm ghost">解除锁定</button><span class="risk r3">高风险</span></div>
+            </div>
+          </div>
+          <div class="note">高风险项（功耗上调 / 频率锁定 / GPU 重置）执行前会二次确认。所有改动均写入注册表并自动备份，可在「备份与恢复」中还原。</div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+const META = {
+  dash:["系统实时数据","实时监控 CPU / GPU / 内存 / 磁盘 / 网络 / 电池（每 0.5 秒自动刷新）"],
+  one:["一键优化","一次执行多项常用优化，适合新装系统或长期未维护的机器"],
+  clean:["垃圾清理","清理临时文件、缓存、回收站与系统日志（清理前自动备份可恢复项）"],
+  perf:["性能优化","启动项、服务、视觉效果、电源计划、内存、游戏模式等 25 项优化"],
+  startup:["启动项管理","管理开机自启动项，每项独立开关（禁用前自动备份，可随时恢复）"],
+  service:["服务管理","管理系统服务启动类型，禁用前自动备份，可随时恢复"],
+  net:["网络优化","TCP/IP 参数、DNS、网卡、QoS、IPv6、网络重置与诊断"],
+  priv:["隐私保护","遥测、广告追踪、Cortana、活动历史、位置、应用权限等 27 项"],
+  nv:["NVIDIA 优化","显卡检测监控、电源管理、服务控制、驱动管理与注册表深度优化"],
+  backup:["备份与恢复","查看所有备份记录，支持按项或按分类一键还原系统设置"],
+  kbd:["键盘测试","检测按键是否正常，可区分主回车与小键盘回车"],
+  sys:["系统信息","硬件、运行状态、磁盘、网络、电池、显示器全方位信息"]
+};
+document.querySelectorAll('.nav').forEach(n=>{
+  n.onclick=()=>{
+    document.querySelectorAll('.nav').forEach(x=>x.classList.remove('on'));
+    n.classList.add('on');
+    const p=n.dataset.p;
+    document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));
+    const el=document.getElementById(p);
+    if(el){el.classList.add('on');}
+    else{document.getElementById('dash').classList.add('on');}
+    document.getElementById('pgTitle').textContent=META[p][0];
+    document.getElementById('pgSub').textContent=META[p][1];
+  };
+});
+document.querySelectorAll('.sw').forEach(s=>s.onclick=()=>s.classList.toggle('on'));
+document.querySelectorAll('.ck').forEach(c=>c.onclick=()=>{
+  c.classList.toggle('on');c.textContent=c.classList.contains('on')?'✓':'';
+  c.closest('tr').classList.toggle('sel',c.classList.contains('on'));
+});
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  t.parentNode.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');
+});
+</script>
+</body>
+</html>

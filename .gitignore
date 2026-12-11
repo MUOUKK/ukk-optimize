@@ -1,0 +1,16 @@
+# ===== 白名单式管理：默认全部排除，仅放行开源内容 =====
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/src/
+!/ui-design/
+
+# ===== src 内运行时数据与依赖副本 =====
+src/libs/
+src/backup/
+src/logs/
+src/config/
+src/启动预览.bat
+**/__pycache__/
+*.pyc
